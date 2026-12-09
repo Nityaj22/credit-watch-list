@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Watch List</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a credit-risk monitoring app — clinical, exact, built for daily use.
+   IDEA: the watch-list console a bank's credit desk opens each morning.
+   PICTURE: the review queue itself, with the model-vs-Altman grid as the benchmark view.
+   COLOUR/TYPE: graphite sidebar, white panels, model blue, Altman gold, alarm red; Inter Tight + Inter.
+   LAYOUT: app shell — sidebar nav, top bar with global filters, one page per job. */
+:root{color-scheme:light dark;--bg:#f2f4f6;--panel:#fff;--side:#16191c;--line:#dde2e6;--ink:#111417;--mut:#5b646c;--red:#c8231a;--blue:#1f5fa8;--alt:#9a7700;--grey:#9aa3ab;--track:#e6eaed;--soft:#f6f8f9}
+@supports (color:light-dark(#000,#fff)){:root{--bg:light-dark(#f2f4f6,#0f1113);--panel:light-dark(#fff,#181b1e);--side:light-dark(#16191c,#0a0b0c);--line:light-dark(#dde2e6,#2a2f34);--ink:light-dark(#111417,#eceff1);--mut:light-dark(#5b646c,#98a2ab);--red:light-dark(#c8231a,#ff6257);--blue:light-dark(#1f5fa8,#5b9bea);--alt:light-dark(#9a7700,#e0b938);--grey:light-dark(#9aa3ab,#59626a);--track:light-dark(#e6eaed,#24292e);--soft:light-dark(#f6f8f9,#1e2226)}}
+@supports not (color:light-dark(#000,#fff)){@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1113;--panel:#181b1e;--side:#0a0b0c;--line:#2a2f34;--ink:#eceff1;--mut:#98a2ab;--red:#ff6257;--blue:#5b9bea;--alt:#e0b938;--grey:#59626a;--track:#24292e;--soft:#1e2226}}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;margin:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}.mut{color:var(--mut)}.note{font-size:13px;color:var(--mut);margin:0}
+button,select,input{font:inherit;color:var(--ink)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:#e8ecef;padding:20px 14px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;padding:0 6px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#5b9bea,#1f5fa8);display:grid;place-items:center;flex:none}
+.brand b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:16px;display:block;line-height:1.1}.brand small{color:#8f9aa3;font-size:12px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{color:#c3cad0;text-decoration:none;padding:9px 10px;border-radius:7px;display:flex;justify-content:space-between;align-items:center;font-size:14px;min-height:40px}
+.nav a:hover{background:#ffffff10}.nav a[aria-current=page]{background:#ffffff1a;color:#fff;font-weight:500}
+.nav .ct{font-size:12px;background:#ffffff1a;border-radius:10px;padding:1px 8px}
+.side .foot{margin-top:auto;font-size:12px;color:#8f9aa3;padding:0 6px;line-height:1.45}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px clamp(14px,2.5vw,28px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.top .ttl{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;font-size:17px;margin-right:auto}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--mut);white-space:nowrap}
+.pill.warn{border-color:var(--alt);color:var(--alt)}
+.ctl{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
+select,.inp{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:7px 10px;min-height:40px;font-size:14px}
+.range{width:130px;accent-color:var(--blue)}
+.content{padding:clamp(14px,2.5vw,28px);display:flex;flex-direction:column;gap:18px;max-width:1280px;width:100%}
+.page{display:flex;flex-direction:column;gap:18px}
+.ph h1{font-size:clamp(22px,2.6vw,28px);line-height:1.15;text-wrap:balance}.ph p{margin:4px 0 0;color:var(--mut);max-width:80ch}
+@media(max-width:600px){.top{position:static}}
+@media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px}.nav{flex-direction:row;overflow-x:auto;width:100%}.nav a{flex:none}.nav .ct{display:none}.side .foot{display:none}}
+</style>
+<div class="app">
+<aside class="side">
+  <div class="brand"><div class="logo"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2"><path d="M2 12 6 7l3 3 5-7"/></svg></div><div><b>Credit Watch List</b><small>Beta</small></div></div>
+  <nav class="nav" aria-label="Pages">
+    <a href="#overview" data-p="overview">Overview</a>
+    <a href="#watch-list" data-p="watch-list">Watch list <span class="ct" id="nav-ct">–</span></a>
+    <a href="#compare" data-p="compare">Model vs Altman Z</a>
+    <a href="#planner" data-p="planner">Capacity planner</a>
+    <a href="#drivers" data-p="drivers">What the model relies on</a>
+    <a href="#methodology" data-p="methodology">Methodology &amp; limits</a>
+  </nav>
+  <div class="foot">QM 47400<br>Backtest on 2014–2016 validation rows. Not live scoring.</div>
+</aside>
+
+<div class="main">
+<header class="top">
+  <span class="ttl" id="page-title">Overview</span>
+  <span class="pill" id="pill-v">Validation 2014–2016 · <span class="num">10,049</span> firm-years · <span class="num">95</span> failures</span>
+  <span class="pill warn">Backtest, not live scoring</span>
+  <label class="ctl">Year <select id="year"><option value="all">All years</option><option>2014</option><option>2015</option><option>2016</option></select></label>
+  <label class="ctl" for="budget">Review budget <input id="budget" class="range" type="range" min="1" max="20" value="5"> <b class="num" id="budget-v" style="color:var(--ink)">5%</b></label>
+</header>
+<main class="content">
+
+<style>
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:clamp(14px,2vw,20px);display:flex;flex-direction:column;gap:12px}
+.card h2{font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi .l{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.kpi .big{font-size:clamp(26px,3vw,34px);line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12.5px;color:var(--mut)}
+.i{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--mut);font-size:10px;cursor:help;position:relative}
+.i:hover::after,.i:focus::after{content:attr(data-t);position:absolute;left:50%;top:22px;transform:translateX(-50%);width:240px;background:var(--ink);color:var(--panel);padding:7px 9px;border-radius:6px;font-size:12px;line-height:1.4;z-index:9;white-space:normal}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+@media(max-width:1000px){.two{grid-template-columns:1fr}}
+.bars{display:flex;flex-direction:column;gap:14px}
+.rh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px}
+.track{height:12px;background:var(--track);border-radius:4px;overflow:hidden;margin:5px 0 3px}
+.fill{height:100%;border-radius:4px;transition:width .3s ease}
+.cv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.cv div{border-left:3px solid var(--line);padding-left:10px}.cv b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:20px;font-variant-numeric:tabular-nums}
+.rec{border-left:3px solid var(--blue);background:var(--soft);padding:12px 14px;border-radius:6px;margin:0;line-height:1.55}
+.prog{display:flex;flex-direction:column;gap:6px}
+.stack3{display:flex;height:10px;border-radius:4px;overflow:hidden;background:var(--track)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut)}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 14px;min-height:40px;cursor:pointer;font-size:14px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+</style>
+<section class="page" id="p-overview">
+  <div class="ph"><h1 id="ov-h">Loading the watch list…</h1><p>Which public companies should go on this year’s credit watch list? Set a review budget in the top bar; every number above the Recommendation follows it.</p></div>
+  <style>.start{border:1px solid var(--blue);background:var(--soft);border-radius:10px;padding:12px 16px}
+.start ol{margin:6px 0 0;padding-left:1.2em;line-height:1.6}.start a{color:var(--blue)}</style>
+  <div class="start"><b>Start here</b><ol>
+  <li>Drag <b>Review budget</b> in the top bar to the share of firms your team can review.</li>
+  <li>Read <b>Failures caught</b>: how many firms that failed the next year would be on your list.</li>
+  <li><a href="#watch-list">Open the watch list</a> and mark each firm Reviewed, Escalated or Cleared.</li>
+</ol></div>
+  <div class="kpis">
+    <div class="kpi"><span class="l">Failures caught <span class="i" tabindex="0" data-t="Firm-years that failed the next year and are inside the model’s review list. Denominator: all failures in the selected rows.">i</span></span><span class="big" id="k-c">–</span><span class="s" id="k-c-s"></span></div>
+    <div class="kpi"><span class="l">Firm-years to review <span class="i" tabindex="0" data-t="Review budget × firm-years in the selected rows, riskiest first by the model’s existing risk score.">i</span></span><span class="big" id="k-n">–</span><span class="s" id="k-n-s"></span></div>
+    <div class="kpi"><span class="l">False alarms <span class="i" tabindex="0" data-t="Flagged firm-years that did not fail the next year. This is why every flag still needs an analyst.">i</span></span><span class="big" id="k-f">–</span><span class="s" id="k-f-s"></span></div>
+    <div class="kpi"><span class="l">Altman Z, same effort <span class="i" tabindex="0" data-t="Failures caught by the same number of lowest-Z firm-years (Altman 1968).">i</span></span><span class="big" id="k-a" style="color:var(--alt)">–</span><span class="s" id="k-a-s"></span></div>
+  </div>
+  <div class="two">
+    <div class="card">
+      <h2>Failures caught at this review budget</h2>
+      <div class="bars">
+        <div><div class="rh"><span>Model: riskiest by risk score</span><b class="num" id="b-m-t"></b></div><div class="track"><div class="fill" id="b-m" style="background:var(--blue)"></div></div><p class="note" id="b-m-n"></p></div>
+        <div><div class="rh"><span>Altman Z: same number of lowest-Z firm-years</span><b class="num" id="b-a-t"></b></div><div class="track"><div class="fill" id="b-a" style="background:var(--alt)"></div></div><p class="note" id="b-a-n"></p></div>
+        <div><div class="rh"><span>Reference: Altman’s whole distress zone (Z &lt; 1.81)</span><b class="num" id="b-z-t"></b></div><div class="track"><div class="fill" id="b-z" style="background:var(--grey)"></div></div><p class="note" id="b-z-n"></p></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Your review progress</h2>
+      <div class="prog"><div class="rh"><span id="pg-t">0 of 0 reviewed</span><span class="num mut" id="pg-p">0%</span></div>
+        <div class="stack3" id="pg-bar"></div>
+        <div class="legend"><span><i style="background:var(--grey)"></i>Reviewed</span><span><i style="background:var(--red)"></i>Escalated</span><span><i style="background:var(--blue)"></i>Cleared</span></div></div>
+      <p class="note">Statuses are saved in this browser only. They change no numbers.</p>
+      <a class="btn pri" href="#watch-list" style="text-align:center;text-decoration:none">Open the watch list</a>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Recommendation · fixed: all years, 5%</h2>
+    <p class="rec" id="rec"></p>
+  </div>
+  <div class="card">
+    <div class="rh"><h2>Overall result · cross-validated 2009–2013</h2><span class="note"><span class="num">17,850</span> firm-years, <span class="num">137</span> failures · fixed, not affected by filters</span></div>
+    <div class="cv">
+      <div style="border-color:var(--blue)"><span class="note">Random forest PR-AUC</span><br><b>0.225</b> <span class="mut">[0.08–0.37]</span></div>
+      <div><span class="note">LASSO baseline PR-AUC</span><br><b>0.072</b> <span class="mut">[0.04–0.10]</span></div>
+      <div style="border-color:var(--alt)"><span class="note">Altman Z PR-AUC</span><br><b>0.022</b> <span class="mut">[0.02–0.03]</span></div>
+      <div><span class="note">No skill (failure rate)</span><br><b class="mut">0.008</b></div>
+    </div>
+    <p class="note">PR-AUC scores how well a ranking puts real failures at the top (higher is better).</p>
+  </div>
+</section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.inp{width:200px}
+.tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.wt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.wt th,.wt td{padding:9px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.wt th{font-weight:500;font-size:12.5px;color:var(--mut);background:var(--soft);position:sticky;top:0}
+.wt .l{text-align:left}
+.wt tbody tr{cursor:pointer}.wt tbody tr:hover{background:var(--soft)}
+.chip{display:inline-block;font-size:11.5px;border-radius:10px;padding:1px 8px;margin-right:4px;border:1px solid}
+.c-m{color:var(--blue);border-color:var(--blue)}.c-a{color:var(--alt);border-color:var(--alt)}.c-f{color:var(--red);border-color:var(--red);font-weight:600}
+.st{font-size:13px;padding:4px 6px;min-height:32px}
+.pager{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.empty{padding:40px;text-align:center;color:var(--mut)}
+</style>
+<section class="page" id="p-watch-list" hidden>
+  <div class="ph"><h1>Watch list</h1><p id="wl-sub"></p></div>
+  <div class="bar">
+    <label class="ctl">Show <select id="scope">
+      <option value="flag">Model flags (review list)</option>
+      <option value="both">Both agree (flag + distress zone)</option>
+      <option value="monly">Model only (not in distress zone)</option>
+      <option value="aonly">Altman only (not flagged)</option>
+    </select></label>
+    <label class="ctl">Status <select id="sfilter"><option value="">Any</option><option>To review</option><option>Reviewed</option><option>Escalated</option><option>Cleared</option></select></label>
+    <input class="inp" id="q" type="search" placeholder="Search company, e.g. Firm 6315" aria-label="Search company">
+    <label class="ctl"><input type="checkbox" id="onlyf"> Failed next year only</label>
+    <button class="btn" id="copy" style="margin-left:auto">Copy as CSV</button><span class="note" id="copy-msg"></span>
+  </div>
+  <p class="note" id="wl-count"></p>
+  <div class="tw"><table class="wt"><thead><tr><th>Rank</th><th class="l">Company</th><th>Year</th><th>Risk percentile (pooled 2014–2016)</th><th>Altman Z</th><th>Liabilities / assets</th><th>Market value / liabilities</th><th class="l">Signals</th><th class="l">Status</th></tr></thead><tbody id="wl-rows"></tbody></table></div>
+  <div class="pager"><span class="note" id="pg-info"></span><span><button class="btn" id="prev">Previous</button> <button class="btn" id="next">Next</button></span></div>
+  <p class="note">“Failed” is known only in hindsight: these are 2014–2016 rows, scored by a model fit on 1999–2013. Company names are anonymized. Click a row for details.</p>
+</section>
+
+<style>
+.quad{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch}
+.quad .ax{font-size:12.5px;color:var(--mut);display:flex;align-items:center;justify-content:center;text-align:center;padding:4px}
+.qc{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--panel);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:130px}
+.qc:hover{border-color:var(--ink)}.qc b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:15px}
+.qc .big{font-size:28px;font-variant-numeric:tabular-nums}
+.qc.hi{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+</style>
+<section class="page" id="p-compare" hidden>
+  <div class="ph"><h1 id="cmp-h">Where the model and Altman Z disagree</h1><p>Each firm-year sits in one box: inside or outside the model’s review list at your budget, and inside or outside Altman’s distress zone. Click a box to open those firms in the watch list.</p></div>
+  <div class="quad" id="quad"></div>
+  <p class="note" id="cmp-note"></p>
+</section>
+
+<section class="page" id="p-planner" hidden>
+  <div class="ph"><h1>Capacity planner</h1><p>Start from what your team can actually review. Uses the model’s existing scores and the top firms in each year; nothing new is predicted.</p></div>
+  <div class="card">
+    <label class="ctl" style="font-size:15px;color:var(--ink)">My team can review <input class="inp" id="cap" type="number" min="10" max="700" step="10" value="170" style="width:100px"> firm-years per year</label>
+    <div class="kpis" id="cap-k"></div>
+    <p class="note" id="cap-n"></p>
+  </div>
+</section>
+
+<style>
+.rr{display:grid;grid-template-columns:minmax(0,36%) 1fr 70px;gap:10px;align-items:center;font-size:14px}
+.rr .track{margin:0}
+</style>
+<section class="page" id="p-drivers" hidden>
+  <div class="ph"><h1>What the model relies on</h1><p>How much the model’s PR-AUC drops when one ratio is shuffled (forest trained 1999–2012, scored on held-out 2013; unshuffled PR-AUC 0.1698). This shows reliance, not cause: a ratio here does not make a company fail.</p></div>
+  <div class="card" id="rel"></div>
+</section>
+
+<style>
+.mt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.mt th,.mt td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}.mt th:first-child,.mt td:first-child{text-align:left}
+.mt th{font-weight:500;color:var(--mut);font-size:12.5px}
+.lim{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+.road{border:1px dashed var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}
+</style>
+<section class="page" id="p-methodology" hidden>
+  <div class="ph"><h1>Methodology &amp; limits</h1><p>Where each number comes from, and what this product does not do.</p></div>
+  <div class="card"><h2>Overall result · cross-validated</h2>
+    <div style="overflow-x:auto"><table class="mt"><thead><tr><th>Ranking</th><th>PR-AUC [95% interval]</th><th>Failures in riskiest 5%, pooled</th></tr></thead><tbody>
+      <tr><td>Random forest (champion)</td><td>0.225 [0.08–0.37]</td><td>81 of 137</td></tr>
+      <tr><td>LASSO logistic (baseline)</td><td>0.072 [0.04–0.10]</td><td>60 of 137</td></tr>
+      <tr><td>Altman Z (1968)</td><td>0.022 [0.02–0.03]</td><td>20 of 137</td></tr>
+      <tr><td>No skill (failure rate)</td><td>0.008</td><td>–</td></tr></tbody></table></div>
+    <p class="note">5 time-ordered expanding-window folds; validation years 2009–2013, 17,850 firm-years, 137 failures. Random forest: 300 trees, max_features 0.5, min_samples_leaf 50.</p></div>
+  <div class="card"><h2>Rows in this product · validation 2014–2016</h2>
+    <div style="overflow-x:auto"><table class="mt"><thead><tr><th>Year</th><th>Firm-years</th><th>Failures</th><th>In Altman distress zone</th></tr></thead><tbody>
+      <tr><td>2014</td><td>3,504</td><td>33</td><td>1,316</td></tr><tr><td>2015</td><td>3,354</td><td>33</td><td>1,404</td></tr><tr><td>2016</td><td>3,191</td><td>29</td><td>1,332</td></tr>
+      <tr><td><b>Total</b></td><td><b>10,049</b></td><td><b>95</b></td><td><b>4,052</b></td></tr></tbody></table></div>
+    <p class="note">The model was fit on 1999–2013 only. The 2017–2018 test set is locked and not used. Ties: scores are stored rounded to 5 decimals; where two firm-years share a score, the original full-precision order (oAll / oYr) decides who is inside the review list.</p></div>
+  <div class="card"><h2>Limits</h2><ul class="lim">
+    <li>Scores are risk ranks, not probabilities: they say which firms look riskier than others, not the chance a firm fails.</li>
+    <li>Most flags are still false alarms, so analyst review stays.</li>
+    <li>Public U.S. companies only, data through 2018; company names anonymized.</li>
+    <li>Nothing here makes new predictions: the product only filters and compares scores the model already gave.</li></ul></div>
+  <div class="road"><b>Planned · not yet available: score your own companies</b><span class="note">Scoring new companies needs a hosted, checked version of the model. Until the TA confirms an approach, the model runs only in our Python notebook.</span></div>
+  <p class="note">Sources: p2p_results.json and p2p_scored_rows.csv.</p>
+</section>
+
+</main>
+</div>
+</div>
+
+<style>
+.scrim{position:fixed;inset:0;background:#0006;z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:21;padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;box-shadow:-10px 0 30px #0003}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dg div{background:var(--soft);border-radius:8px;padding:10px}.dg span{display:block;font-size:12px;color:var(--mut)}.dg b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-size:18px;font-variant-numeric:tabular-nums}
+.rt{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}.rt td,.rt th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}.rt td:first-child,.rt th:first-child{text-align:left}.rt th{font-weight:500;color:var(--mut);font-size:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:7px 12px;cursor:pointer;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+textarea{font:inherit;font-size:14px;width:100%;min-height:80px;border:1px solid var(--line);border-radius:7px;padding:8px;background:var(--panel);color:var(--ink)}
+.lnk{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.lnk:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden role="dialog" aria-modal="true" aria-label="Firm-year details"></aside>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n.toLocaleString('en-US');
+const fx=(v,d=2)=>Math.abs(v)>=1000?Math.round(v).toLocaleString('en-US'):v.toFixed(d);
+let R=[],MED={},page=0,opener=null;const PS=50,keep=new Set();
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let ST=store.get('ws-status',{}),NT=store.get('ws-notes',{});
+const key=r=>r.id+'|'+r.yr;const status=r=>ST[key(r)]||'To review';
+const S={year:'all',p:5,scope:'flag',sf:'',q:'',onlyf:false,sel:null};
+const PAGES={overview:'Overview','watch-list':'Watch list',compare:'Model vs Altman Z',planner:'Capacity planner',drivers:'What the model relies on',methodology:'Methodology & limits'};
+
+function route(){closeDrawer();let p=location.hash.slice(1);if(!PAGES[p]){if(p)history.replaceState(null,'','#overview');p='overview'}for(const k in PAGES)$('#p-'+k).hidden=k!==p;
+  const off=['planner','drivers','methodology'].includes(p);['#year','#budget'].forEach(s=>$(s).closest('label.ctl').hidden=off);
+  $$('.nav a').forEach(a=>{if(a.dataset.p===p)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#page-title').textContent=PAGES[p];window.scrollTo(0,0)}
+
+function view(){ // rows in scope + model flag + altman same-count flag
+  const U=S.year==='all'?R:R.filter(r=>r.yr==+S.year);const n=U.length,k=Math.round(n*S.p/100);
+  const mk=S.year==='all'?'oAll':'oYr',ak=S.year==='all'?'oAlt':'oAltY';
+  return{U,n,k,mk,ak,flag:r=>r[mk]<k,alt:r=>r[ak]<k,fails:U.filter(r=>r.y).length}}
+
+function renderOverview(v){const{U,n,k,fails}=v;
+  const cm=U.filter(r=>r.y&&v.flag(r)).length,ca=U.filter(r=>r.y&&v.alt(r)).length;
+  const Z=U.filter(r=>r.dz),cz=Z.filter(r=>r.y).length,yl=S.year==='all'?'2014–2016':S.year;
+  $('#ov-h').textContent=`Reviewing the riskiest ${S.p}% catches ${cm} of ${fails} failures — Altman Z catches ${ca} with the same effort`;
+  $('#k-c').textContent=`${cm} of ${fails}`;$('#k-c-s').textContent=`${Math.round(cm/fails*100)}% of failures, ${yl}`;
+  $('#k-n').textContent=fmt(k);$('#k-n-s').textContent=`${S.p}% of ${fmt(n)} firm-years`;
+  $('#k-f').textContent=fmt(k-cm);$('#k-f-s').textContent=`${fmt(k-cm)} of ${fmt(k)} flags did not fail`;
+  $('#k-a').textContent=`${ca} of ${fails}`;$('#k-a-s').textContent=`${fmt(k)} lowest-Z firm-years`;
+  const w=(id,c)=>$(id).style.width=(c/fails*100)+'%';
+  w('#b-m',cm);w('#b-a',ca);w('#b-z',cz);
+  $('#b-m-t').textContent=`${cm} of ${fails}`;$('#b-a-t').textContent=`${ca} of ${fails}`;$('#b-z-t').textContent=`${cz} of ${fails}`;
+  $('#b-m-n').textContent=`${fmt(k)} reviews · ${fmt(k-cm)} false alarms`;$('#b-a-n').textContent=`${fmt(k)} reviews · ${fmt(k-ca)} false alarms`;
+  $('#b-z-n').textContent=`Needs ${fmt(Z.length)} reviews (${(Z.length/n*100).toFixed(1)}% of firm-years) · ${fmt(Z.length-cz)} false alarms, whatever the budget`;
+  const L=U.filter(v.flag),c={Reviewed:0,Escalated:0,Cleared:0};L.forEach(r=>{const s=status(r);if(c[s]!=null)c[s]++});
+  const done=c.Reviewed+c.Escalated+c.Cleared;$('#pg-t').textContent=`${fmt(done)} of ${fmt(L.length)} flagged firm-years reviewed`;
+  const pp=L.length?done/L.length*100:0;$('#pg-p').textContent=(pp>0&&pp<1?pp.toFixed(1):Math.round(pp))+'%';
+  $('#pg-bar').innerHTML=[['Reviewed','var(--grey)'],['Escalated','var(--red)'],['Cleared','var(--blue)']].map(([s,col])=>`<div style="width:${L.length?c[s]/L.length*100:0}%;background:${col}"></div>`).join('');
+  $('#nav-ct').textContent=fmt(k);$('#pill-v').innerHTML=`Validation ${yl} · <span class="num">${fmt(n)}</span> firm-years · <span class="num">${fails}</span> failures`}
+
+function rec(){const k=Math.round(R.length*.05),cm=R.filter(r=>r.y&&r.oAll<k).length,ca=R.filter(r=>r.y&&r.oAlt<k).length;
+  $('#rec').innerHTML=`<b>Put the riskiest 5% on the watch list.</b> Across 2014–2016 that is ${fmt(k)} firm-years and catches ${cm} of 95 failures, against ${ca} for Altman Z with the same effort. ${fmt(k-cm)} of the ${fmt(k)} flags are still false alarms, so an analyst reviews each one before any credit action.`}
+
+function scopeRows(v){const{U}=v;
+  if(S.scope==='flag')return U.filter(v.flag);if(S.scope==='both')return U.filter(r=>v.flag(r)&&r.dz);
+  if(S.scope==='monly')return U.filter(r=>v.flag(r)&&!r.dz);return U.filter(r=>!v.flag(r)&&r.dz)}
+function listRows(v){let L=scopeRows(v);
+  if(S.onlyf)L=L.filter(r=>r.y);if(S.sf)L=L.filter(r=>status(r)===S.sf||keep.has(key(r)));
+  const q=S.q.trim().toLowerCase();if(q)L=L.filter(r=>r.id.toLowerCase().includes(q));
+  return L.sort((a,b)=>a[v.mk]-b[v.mk])}
+
+const SL={flag:['model flag','model flags'],both:['firm-year both methods flag','firm-years both methods flag'],monly:['model flag outside the distress zone','model flags outside the distress zone'],aonly:['distress-zone firm-year the model does not flag','distress-zone firm-years the model does not flag']};
+function renderList(v){const L=listRows(v);const pages=Math.max(1,Math.ceil(L.length/PS));page=Math.min(page,pages-1);
+  const yl=S.year==='all'?'2014–2016':S.year,sc=`${fmt(scopeRows(v).length)} of ${fmt(v.n)} in ${yl}.`;
+  $('#wl-sub').textContent=S.scope==='flag'?`The riskiest ${S.p}% of ${yl} firm-years by the model’s existing risk score: ${fmt(v.k)} of ${fmt(v.n)}. Ranked ${S.year==='all'?'across all three years':'within '+S.year}.`
+    :S.scope==='both'?`On the riskiest ${S.p}% list and in the distress zone (Z < 1.81): ${sc}`
+    :S.scope==='monly'?`On the riskiest ${S.p}% list but outside the distress zone (Z ≥ 1.81): ${sc}`
+    :`Distress-zone firm-years (Z < 1.81) outside the riskiest ${S.p}% review list: ${sc}`;
+  const M=scopeRows(v).length,F=S.onlyf||S.sf||S.q.trim(),lab=SL[S.scope][(F?M:L.length)===1?0:1];
+  $('#wl-count').textContent=`${fmt(L.length)} ${F?`of ${fmt(M)} ${lab} match the filters`:lab} · ${L.filter(r=>r.y).length} failed the next year`;
+  const P=L.slice(page*PS,page*PS+PS);
+  $('#wl-rows').innerHTML=P.length?P.map(r=>{const s=status(r);return`<tr data-k="${esc(key(r))}"><td>${r[v.mk]+1}</td><td class="l"><button type="button" class="lnk"><b>${esc(r.id)}</b></button></td><td>${r.yr}</td><td>Top ${r.pct<1?r.pct.toFixed(2):r.pct.toFixed(1)}%</td><td style="color:${r.dz?'var(--alt)':'inherit'}">${fx(r.z)}</td><td>${fx(r.la)}</td><td>${fx(r.mvl)}</td><td class="l">${v.flag(r)?'<span class="chip c-m">Model</span>':''}${r.dz?'<span class="chip c-a">Distress zone</span>':''}${r.y?'<span class="chip c-f">Failed</span>':''}</td><td class="l"><select class="st" aria-label="Status for ${esc(r.id)} ${r.yr}">${['To review','Reviewed','Escalated','Cleared'].map(o=>`<option${o===s?' selected':''}>${o}</option>`).join('')}</select></td></tr>`}).join(''):`<tr><td colspan="9" class="empty">No firm-years match these filters.</td></tr>`;
+  $('#pg-info').textContent=L.length?`Showing ${page*PS+1}–${Math.min(L.length,page*PS+PS)} of ${fmt(L.length)}`:'';
+  $('#prev').disabled=page===0;$('#next').disabled=page>=pages-1}
+
+function renderCompare(v){const{U}=v;const q=(f,d)=>U.filter(r=>v.flag(r)===f&&!!r.dz===d);
+  const box=(f,d,t,sc,hi)=>{const L=q(f,d),c=L.filter(r=>r.y).length;return`<button class="qc${hi&&L.length?' hi':''}" ${sc?`data-sc="${sc}"`:'disabled style="cursor:default"'}><b>${t}</b><span class="big">${fmt(L.length)}</span><span class="note">firm-years · <b style="color:var(--red)">${c}</b> of ${v.fails} failures</span></button>`};
+  $('#quad').innerHTML=`<span></span><span class="ax">In Altman distress zone (Z &lt; 1.81)</span><span class="ax">Not in distress zone</span>
+   <span class="ax" style="writing-mode:vertical-rl;transform:rotate(180deg)">On model review list</span>${box(true,true,'Both agree','both')}${box(true,false,'Model only — Altman misses','monly',true)}
+   <span class="ax" style="writing-mode:vertical-rl;transform:rotate(180deg)">Not on review list</span>${box(false,true,'Altman only','aonly')}${box(false,false,'Neither flags',null)}`;
+  const bf=q(true,true).filter(r=>r.y).length,Z=U.filter(r=>r.dz),zf=Z.filter(r=>r.y).length;
+  $('#cmp-h').textContent=`The model narrows Altman’s ${fmt(Z.length)} distress-zone firm-years to ${fmt(q(true,true).length)} and keeps ${bf} of its ${zf} failures`;
+  $('#cmp-note').textContent=`${S.year==='all'?'2014–2016':S.year} · ${fmt(v.n)} firm-years, ${v.fails} failures · review list = riskiest ${S.p}% (${fmt(v.k)} firm-years). “Neither flags” opens no list.`}
+
+function renderPlanner(){const v=$('#cap').value.trim();let N=v===''||isNaN(v)?170:Math.min(700,Math.max(10,Math.round(+v/10)*10));let cm=0,ca=0,tot=0;
+  for(const y of [2014,2015,2016]){const Y=R.filter(r=>r.yr===y);tot+=Math.min(N,Y.length);cm+=Y.filter(r=>r.y&&r.oYr<N).length;ca+=Y.filter(r=>r.y&&r.oAltY<N).length}
+  const k=(l,b,s,c)=>`<div class="kpi"><span class="l">${l}</span><span class="big" ${c?`style="color:${c}"`:''}>${b}</span><span class="s">${s}</span></div>`;
+  $('#cap-k').innerHTML=k('Model catches',`${cm} of 95`,'failures, 2014–2016')+k('Altman Z catches',`${ca} of 95`,'same number of lowest-Z firm-years','var(--alt)')+k('False alarms (model)',fmt(tot-cm),`of ${fmt(tot)} reviews`)+k('Share of firm-years reviewed',(tot/R.length*100).toFixed(1)+'%',`${fmt(tot)} of ${fmt(R.length)}`);
+  $('#cap-n').textContent=`Top ${fmt(N)} firm-years by risk score in each of 2014, 2015 and 2016 (${fmt(tot)} reviews in all), compared with the ${fmt(N)} lowest Altman Z scores in each year. Each year is ranked on its own, so this differs slightly from the Overview, which ranks all three years pooled together.`}
+
+const DRV=[['Market value / liabilities',.1392],['Log market value',.0898],['Log total assets',.0767],['Working capital / assets',.0436],['EBITDA / liabilities',.0286],['EBIT / assets',.0268],['Change in liabilities / assets',.0249],['Sales growth',.0135],['Net income / assets',.011],['Current ratio',.0102],['Retained earnings / assets',.0034],['Change in net income / assets',.003]];
+$('#rel').innerHTML=DRV.map(([f,d])=>`<div class="rr"><span>${f}</span><div class="track"><div class="fill" style="width:${d/.1392*100}%;background:var(--blue)"></div></div><span class="num" style="text-align:right">${d.toFixed(4)}</span></div>`).join('')+`<p class="note">Five more ratios show no reliance (drop at or below zero): gross margin, sales / assets, long-term debt / assets, liabilities / assets, market value growth.</p>`;
+
+function openDrawer(k,f=true){const r=R.find(x=>key(x)===k);if(!r)return;S.sel=k;const v=view(),s=status(r);
+  const ratio=[['Liabilities / assets','la'],['Market value / liabilities','mvl'],['Retained earnings / assets','rea'],['EBIT / assets','ebit'],['Working capital / assets','wca']];
+  $('#drawer').innerHTML=`<div class="rh"><div><h2 style="font-size:20px">${esc(r.id)} · ${r.yr}</h2><span class="note">${v.flag(r)?'On the review list':'Not on the review list'} at ${S.p}% · ${r.dz?'in':'outside'} Altman distress zone</span></div><button class="btn" id="dx" aria-label="Close">Close</button></div>
+   <div class="dg"><div><span>Risk rank, 2014–2016</span><b>${fmt(r.oAll+1)}</b> <span>of ${fmt(R.length)} · top ${r.pct<1?r.pct.toFixed(2):r.pct.toFixed(1)}%</span></div><div><span>Risk rank in ${r.yr}</span><b>${fmt(r.oYr+1)}</b> <span>of ${fmt(R.filter(x=>x.yr===r.yr).length)}</span></div>
+   <div><span>Altman Z</span><b style="color:${r.dz?'var(--alt)':'inherit'}">${fx(r.z)}</b> <span>${r.dz?'Distress zone (Z < 1.81)':'Not in distress zone'}</span></div><div><span>Failed next year (hindsight)</span><b style="color:${r.y?'var(--red)':'inherit'}">${r.y?'Yes':'No'}</b></div></div>
+   <div><h3 style="font-size:14px;margin-bottom:4px">Key ratios</h3><table class="rt"><thead><tr><th>Ratio</th><th>This firm-year</th><th>Median, all 10,049</th></tr></thead><tbody>${ratio.map(([l,f])=>`<tr><td>${l}</td><td>${fx(r[f])}</td><td class="mut">${fx(MED[f])}</td></tr>`).join('')}</tbody></table>
+   <p class="note" style="margin-top:6px">Ratios are context for the analyst, not reasons the firm is risky.</p></div>
+   <div><h3 style="font-size:14px;margin-bottom:6px">Review status</h3><div class="seg">${['To review','Reviewed','Escalated','Cleared'].map(o=>`<button data-s="${o}" aria-pressed="${o===s}">${o}</button>`).join('')}</div></div>
+   <div><h3 style="font-size:14px;margin-bottom:6px">Analyst note</h3><textarea id="note" placeholder="Saved in this browser only">${esc(NT[k]||'')}</textarea></div>`;
+  $('#drawer').hidden=$('#scrim').hidden=false;if(f)$('#dx').focus()}
+function closeDrawer(){const was=!$('#drawer').hidden,k=S.sel;$('#drawer').hidden=$('#scrim').hidden=true;S.sel=null;
+  if(was){const o=opener&&document.contains(opener)?opener:k&&$(`#wl-rows tr[data-k="${CSS.escape(k)}"] .lnk`);if(o)o.focus()}opener=null}
+function setStatus(k,s){keep.add(k);if(s==='To review')delete ST[k];else ST[k]=s;store.set('ws-status',ST);render()}
+
+function render(){if(!R.length)return;const v=view();$('#budget-v').textContent=S.p+'%';renderOverview(v);renderList(v);renderCompare(v);renderPlanner();if(S.sel&&!$('#drawer').hidden)openDrawer(S.sel,false)}
+
+$('#year').onchange=e=>{S.year=e.target.value;page=0;keep.clear();render()};
+$('#budget').oninput=e=>{S.p=+e.target.value;page=0;keep.clear();render()};
+$('#scope').onchange=e=>{S.scope=e.target.value;page=0;keep.clear();render()};
+$('#sfilter').onchange=e=>{S.sf=e.target.value;page=0;keep.clear();render()};
+$('#q').oninput=e=>{S.q=e.target.value;page=0;keep.clear();render()};
+$('#onlyf').onchange=e=>{S.onlyf=e.target.checked;page=0;keep.clear();render()};
+$('#prev').onclick=()=>{page--;render()};$('#next').onclick=()=>{page++;render()};
+$('#cap').oninput=renderPlanner;$('#cap').onchange=e=>{const v=e.target.value.trim();e.target.value=v===''||isNaN(v)?170:Math.min(700,Math.max(10,Math.round(+v/10)*10));renderPlanner()};
+$('#wl-rows').addEventListener('change',e=>{if(e.target.matches('.st'))setStatus(e.target.closest('tr').dataset.k,e.target.value)});
+$('#wl-rows').addEventListener('click',e=>{if(e.target.closest('select'))return;const tr=e.target.closest('tr[data-k]');if(tr){opener=tr.querySelector('.lnk');openDrawer(tr.dataset.k)}});
+$('#quad').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(!b)return;S.scope=b.dataset.sc;$('#scope').value=S.scope;S.onlyf=false;S.sf='';S.q='';$('#onlyf').checked=false;$('#sfilter').value='';$('#q').value='';page=0;keep.clear();render();location.hash='watch-list'});
+$('#drawer').addEventListener('click',e=>{if(e.target.id==='dx')closeDrawer();const b=e.target.closest('[data-s]');if(b){setStatus(S.sel,b.dataset.s);openDrawer(S.sel,false);$(`#drawer [data-s="${b.dataset.s}"]`).focus()}});
+$('#drawer').addEventListener('input',e=>{if(e.target.id==='note'){NT[S.sel]=e.target.value;store.set('ws-notes',NT)}});
+$('#scrim').onclick=closeDrawer;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
+$('#copy').onclick=async()=>{const v=view(),L=listRows(v);const csv=['rank,company,year,risk_percentile,altman_z,distress_zone,failed_next_year,status',...L.map(r=>[r[v.mk]+1,r.id,r.yr,r.pct,r.z,r.dz,r.y,status(r)].join(','))].join('\n');
+  try{await navigator.clipboard.writeText(csv);$('#copy-msg').textContent=`Copied ${fmt(L.length)} rows`}catch(e){$('#copy-msg').textContent='Copy was blocked by the browser'}};
+window.addEventListener('hashchange',route);route();
+
+fetch('data.json').then(r=>r.json()).then(A=>{
+  R=A.map(a=>({id:a[0],yr:a[1],y:a[2],score:a[3],rank:a[4],pct:a[5],yrank:a[6],z:a[7],dz:a[8],la:a[9],mvl:a[10],rea:a[11],ebit:a[12],wca:a[13],oAll:a[14],oAlt:a[15],oYr:a[16]}));
+  for(const y of [2014,2015,2016])R.filter(r=>r.yr===y).sort((a,b)=>a.oAlt-b.oAlt).forEach((r,i)=>r.oAltY=i);
+  for(const f of ['la','mvl','rea','ebit','wca']){const s=R.map(r=>r[f]).sort((a,b)=>a-b),m=s.length>>1;MED[f]=s.length%2?s[m]:(s[m-1]+s[m])/2}
+  rec();render()}).catch(()=>{$('#ov-h').textContent='The data file could not load. Reload the page to try again.'});
+}
+</script>
+</body>
+</html>
